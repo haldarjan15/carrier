@@ -30,7 +30,7 @@ or print it (CLI).
 ## Install
 
 ```bash
-git clone https://github.com/<your-username>/carrier.git
+git clone https://github.com/haldarjan15/carrier.git
 cd carrier
 pip install -r requirements.txt
 python -m playwright install     # installs Playwright's driver
@@ -112,6 +112,28 @@ python naukri_search.py "devops" -l mumbai --show
 - The web server binds to `127.0.0.1` (local only) and runs with debug **off**
   by default. Enable auto-reload locally with `FLASK_DEBUG=1` — never expose the
   debugger publicly.
+
+## Troubleshooting
+
+**"Could not launch Google Chrome" / browser errors**
+The tool needs **Google Chrome** installed (it uses `channel="chrome"`).
+Playwright's bundled Chromium is blocked by Naukri, so it won't work as a
+substitute. Install Chrome from <https://www.google.com/chrome/>, then retry.
+On macOS/Linux, make sure Chrome is on your PATH or installed in the default
+location.
+
+**`403 Access Denied` or "No job data was returned"**
+Naukri served a bot-challenge page. Wait a minute and retry (rapid repeated
+searches can trigger a temporary IP block), or run the CLI with `--show` to
+watch the browser and see what happened.
+
+**No results for a domain**
+If a domain has zero jobs for your keyword you'll see "No jobs found for these
+filters" — that's expected, not an error. Try a broader keyword or "All domains".
+
+**Empty/garbled fields**
+Naukri's internal API shape can change without notice. If fields stop parsing,
+update `parse_jobs()` in `naukri_search.py`.
 
 ## License
 
