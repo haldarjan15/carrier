@@ -16,6 +16,7 @@ from pathlib import Path
 from flask import Flask, jsonify, render_template, request
 
 from naukri_search import collect_jobs, extract_domains, fetch_pages
+from linkedin_search import search_linkedin
 
 app = Flask(__name__)
 
@@ -47,12 +48,37 @@ def api_search():
         freshness = 0
     job_age = freshness if freshness in (1, 3, 7, 15, 30) else None
 
-    # Domain: Naukri industry id.
+    # Domain: Naukri industry id (Naukri only).
     industry_gid = (request.args.get("domain") or "").strip() or None
+
+    # Source: which site to search.
+    source = (request.args.get("source") or "naukri").strip().lower()
 
     if not keyword:
         return jsonify({"error": "Please enter a keyword to search."}), 400
 
+    if source == "linkedin":
+        try:
+            jobs = search_linkedin(
+                keyword,
+                location=location,
+                num_results=num,
+                job_age=job_age,
+            )
+        except RuntimeError as e:
+            return jsonify({"error": str(e)}), 502
+        except Exception as e:  # network / parse issues
+            return jsonify({"error": f"LinkedIn search failed: {e}"}), 502
+        # LinkedIn's guest endpoint gives no total count and no domain facets.
+        return jsonify({
+            "total": None,
+            "count": len(jobs),
+            "jobs": jobs,
+            "domains": [],
+            "source": "linkedin",
+        })
+
+    # Default: Naukri.
     try:
         payloads = fetch_pages(
             keyword,
@@ -72,6 +98,7 @@ def api_search():
         "count": len(jobs),
         "jobs": jobs,
         "domains": domains,
+        "source": "naukri",
     })
 
 

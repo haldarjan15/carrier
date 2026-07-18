@@ -1,13 +1,16 @@
-# Carrier — Naukri Job Search
+# Carrier — Job Search (Naukri + LinkedIn)
 
-Search jobs on [Naukri.com](https://www.naukri.com) from a clean web UI or the
-command line — filter by **keyword**, **location**, **freshness**, and
-**domain/industry**.
+Search jobs on [Naukri.com](https://www.naukri.com) and
+[LinkedIn](https://www.linkedin.com/jobs) from a clean web UI or the command
+line — filter by **source**, **keyword**, **location**, **freshness**, and
+**domain/industry** (Naukri).
 
 > ⚠️ **Personal / educational use only.** This project is not affiliated with or
-> endorsed by Naukri. It automates a real browser to read publicly visible
-> search results. Do not deploy it as a public service or use it at scale —
-> respect [Naukri's Terms of Service](https://www.naukri.com/terms-conditions).
+> endorsed by Naukri or LinkedIn. It reads publicly visible search results. Do
+> not deploy it as a public service or use it at scale — respect
+> [Naukri's](https://www.naukri.com/terms-conditions) and
+> [LinkedIn's](https://www.linkedin.com/legal/user-agreement) Terms of Service.
+> LinkedIn in particular rate-limits and prohibits scraping; use sparingly.
 
 ![Carrier web UI](screenshot.png)
 
@@ -22,6 +25,11 @@ Instead this tool drives a **real Chrome browser** with Playwright: the Naukri
 page's own JavaScript calls the search API with a valid token, and we intercept
 that network response to get clean JSON — then render it as a card grid (web UI)
 or print it (CLI).
+
+**LinkedIn** is simpler: its public "jobs-guest" endpoint returns job cards as
+HTML over a plain HTTP request (no login, no browser), which we parse with
+BeautifulSoup into the same job shape. LinkedIn rate-limits this aggressively, so
+it's best used for occasional searches, not bulk fetching.
 
 ## Prerequisites
 
@@ -52,6 +60,9 @@ your filters, and hit **Search**. Each search launches Chrome in the background
 to fetch live data, so results take ~10–20s to appear.
 
 **Filters:**
+- **Source** — search **Naukri** or **LinkedIn**. (Domain applies to Naukri only;
+  it's disabled for LinkedIn, whose public endpoint doesn't expose industry
+  facets.)
 - **Freshness** — only jobs posted within the last 1 / 3 / 7 / 15 / 30 days.
 - **Domain** — filter by industry (Banking, IT Services, Pharma, …). The dropdown
   is pre-loaded with 41 curated Naukri industries (from `domains.json`), so you
@@ -82,6 +93,13 @@ python naukri_search.py "qa" --json > jobs.json
 python naukri_search.py "devops" -l mumbai --show
 ```
 
+**LinkedIn** has its own CLI (no browser needed):
+
+```bash
+python linkedin_search.py "data engineer" -l pune -n 20 -f 7
+python linkedin_search.py "product manager" -l mumbai --json > li.json
+```
+
 ### CLI options
 
 | Flag | Description |
@@ -99,7 +117,8 @@ python naukri_search.py "devops" -l mumbai --show
 
 | File | Role |
 |------|------|
-| `naukri_search.py` | Core fetch/parse logic + CLI |
+| `naukri_search.py` | Naukri fetch/parse logic + CLI (Playwright) |
+| `linkedin_search.py` | LinkedIn guest-endpoint fetch/parse + CLI (HTTP) |
 | `app.py` | Flask web server (`/` page, `/api/search` endpoint) |
 | `templates/index.html` | Web UI page + client JS |
 | `static/style.css` | Styling |

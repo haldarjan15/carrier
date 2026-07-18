@@ -8,7 +8,7 @@
 </head>
 <body>
   <header class="topbar">
-    <h1>Carrier <span class="sub">Naukri job search</span></h1>
+    <h1>Carrier <span class="sub">Naukri + LinkedIn job search</span></h1>
   </header>
 
   <main>
@@ -18,6 +18,12 @@
         <input type="text" id="location" name="location" placeholder="Location (e.g. bangalore)" />
       </div>
       <div class="row filters">
+        <label>Source
+          <select id="source" name="source" title="Where to search">
+            <option value="naukri">Naukri</option>
+            <option value="linkedin">LinkedIn</option>
+          </select>
+        </label>
         <label>Freshness
           <select id="freshness" name="freshness" title="Posted within">
             <option value="0">Any time</option>
@@ -103,6 +109,18 @@
 
     renderDomains();  // populate immediately on page load
 
+    // Domain filter only applies to Naukri; disable it for LinkedIn.
+    const sourceEl = document.getElementById("source");
+    function syncSourceUI() {
+      const isLinkedIn = sourceEl.value === "linkedin";
+      domainEl.disabled = isLinkedIn;
+      domainEl.title = isLinkedIn
+        ? "Domain filter is available for Naukri only"
+        : "Industry / domain";
+    }
+    sourceEl.addEventListener("change", syncSourceUI);
+    syncSourceUI();
+
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       const keyword = document.getElementById("keyword").value.trim();
@@ -110,15 +128,18 @@
       const num = document.getElementById("num").value;
       const freshness = document.getElementById("freshness").value;
       const domain = domainEl.value;
+      const source = sourceEl.value;
       if (!keyword) return;
 
       resultsEl.innerHTML = "";
       btn.disabled = true;
       statusEl.className = "status loading";
-      statusEl.textContent = "Searching Naukri… (launching a browser, this can take ~10–20s)";
+      statusEl.textContent = source === "linkedin"
+        ? "Searching LinkedIn…"
+        : "Searching Naukri… (launching a browser, this can take ~10–20s)";
 
       try {
-        const params = new URLSearchParams({ keyword, location, num, freshness, domain });
+        const params = new URLSearchParams({ keyword, location, num, freshness, domain, source });
         const res = await fetch("/api/search?" + params.toString());
         const data = await res.json();
 
