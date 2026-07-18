@@ -9,6 +9,8 @@ command line — filter by **keyword**, **location**, **freshness**, and
 > search results. Do not deploy it as a public service or use it at scale —
 > respect [Naukri's Terms of Service](https://www.naukri.com/terms-conditions).
 
+![Carrier web UI](screenshot.png)
+
 ## How it works
 
 Naukri has **no public API**. Its internal search endpoint
