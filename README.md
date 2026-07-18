@@ -1,0 +1,118 @@
+# Carrier — Naukri Job Search
+
+Search jobs on [Naukri.com](https://www.naukri.com) from a clean web UI or the
+command line — filter by **keyword**, **location**, **freshness**, and
+**domain/industry**.
+
+> ⚠️ **Personal / educational use only.** This project is not affiliated with or
+> endorsed by Naukri. It automates a real browser to read publicly visible
+> search results. Do not deploy it as a public service or use it at scale —
+> respect [Naukri's Terms of Service](https://www.naukri.com/terms-conditions).
+
+## How it works
+
+Naukri has **no public API**. Its internal search endpoint
+(`/jobapi/v3/search`) is protected by Akamai bot detection and a
+JavaScript-generated token, so it can't be called from a plain HTTP client (you
+get `403 Access Denied` / `recaptcha required`).
+
+Instead this tool drives a **real Chrome browser** with Playwright: the Naukri
+page's own JavaScript calls the search API with a valid token, and we intercept
+that network response to get clean JSON — then render it as a card grid (web UI)
+or print it (CLI).
+
+## Prerequisites
+
+- **Python 3.9+**
+- **Google Chrome** installed. The tool uses `channel="chrome"`; Playwright's
+  bundled Chromium is detected and blocked by Naukri's Akamai protection.
+
+## Install
+
+```bash
+git clone https://github.com/<your-username>/carrier.git
+cd carrier
+pip install -r requirements.txt
+python -m playwright install     # installs Playwright's driver
+```
+
+## Web UI
+
+```bash
+python app.py
+```
+
+Open <http://127.0.0.1:5000>, enter a keyword (and optionally a location), choose
+your filters, and hit **Search**. Each search launches Chrome in the background
+to fetch live data, so results take ~10–20s to appear.
+
+**Filters:**
+- **Freshness** — only jobs posted within the last 1 / 3 / 7 / 15 / 30 days.
+- **Domain** — filter by industry (Banking, IT Services, Pharma, …). The dropdown
+  is pre-loaded with 41 curated Naukri industries (from `domains.json`), so you
+  can pick a domain *before* your first search. After each search, live job
+  counts are merged in, e.g. "Banking (153)".
+- **Results** — how many jobs to fetch (paginates 20 per page).
+
+## CLI usage
+
+```bash
+# Basic: keyword + location
+python naukri_search.py "python developer" --location bangalore
+
+# More results
+python naukri_search.py "data engineer" -l pune -n 40
+
+# Freshness: only jobs from the last 3 days
+python naukri_search.py "python developer" -l bangalore -f 3
+
+# Discover domain (industry) ids for a search, then filter by one
+python naukri_search.py "python developer" -l bangalore --list-domains
+python naukri_search.py "python developer" -l bangalore --industry 112  # Banking
+
+# JSON output (e.g. save to a file)
+python naukri_search.py "qa" --json > jobs.json
+
+# Watch the browser (debug / solve a challenge manually)
+python naukri_search.py "devops" -l mumbai --show
+```
+
+### CLI options
+
+| Flag | Description |
+|------|-------------|
+| `keyword` | Job title / keyword (required, positional) |
+| `-l`, `--location` | Location to filter by |
+| `-n`, `--num-results` | Number of results to fetch (default 20; paginates 20/page) |
+| `-f`, `--freshness` | Only jobs from the last N days (1/3/7/15/30) |
+| `--industry` | Domain filter by Naukri industry id (see `--list-domains`) |
+| `--list-domains` | Print available domains (industries) for a search and exit |
+| `--json` | Output JSON instead of pretty text |
+| `--show` | Show the browser window (non-headless) |
+
+## Project layout
+
+| File | Role |
+|------|------|
+| `naukri_search.py` | Core fetch/parse logic + CLI |
+| `app.py` | Flask web server (`/` page, `/api/search` endpoint) |
+| `templates/index.html` | Web UI page + client JS |
+| `static/style.css` | Styling |
+| `domains.json` | Curated list of Naukri industry domains |
+
+## Notes & caveats
+
+- Naukri returns ~20 jobs per page; `-n` / **Results** paginate by navigating
+  page URLs.
+- The internal API shape can change without notice — if parsing breaks, that's
+  why. `parse_jobs()` in `naukri_search.py` is where fields are mapped.
+- If you hit a 403 or an empty result, retry, or use `--show` to see whether
+  Naukri served a challenge page. Rapid repeated searches can trigger a
+  temporary IP block.
+- The web server binds to `127.0.0.1` (local only) and runs with debug **off**
+  by default. Enable auto-reload locally with `FLASK_DEBUG=1` — never expose the
+  debugger publicly.
+
+## License
+
+[MIT](LICENSE)

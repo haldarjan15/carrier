@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Carrier — Naukri Job Search</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <header class="topbar">
+    <h1>Carrier <span class="sub">Naukri job search</span></h1>
+  </header>
+
+  <main>
+    <form id="search-form" class="search-bar">
+      <div class="row">
+        <input type="text" id="keyword" name="keyword" placeholder="Job title or keyword (e.g. python developer)" required autofocus />
+        <input type="text" id="location" name="location" placeholder="Location (e.g. bangalore)" />
+      </div>
+      <div class="row filters">
+        <label>Freshness
+          <select id="freshness" name="freshness" title="Posted within">
+            <option value="0">Any time</option>
+            <option value="1">Last 1 day</option>
+            <option value="3">Last 3 days</option>
+            <option value="7">Last 7 days</option>
+            <option value="15">Last 15 days</option>
+            <option value="30">Last 30 days</option>
+          </select>
+        </label>
+        <label>Domain
+          <select id="domain" name="domain" title="Industry / domain"></select>
+        </label>
+        <label>Results
+          <select id="num" name="num" title="Number of results">
+            <option value="20">20</option>
+            <option value="40">40</option>
+            <option value="60">60</option>
+            <option value="100">100</option>
+          </select>
+        </label>
+        <button type="submit" id="search-btn">Search</button>
+      </div>
+    </form>
+
+    <div id="status" class="status"></div>
+    <section id="results" class="results"></section>
+  </main>
+
+  <script>
+    const form = document.getElementById("search-form");
+    const statusEl = document.getElementById("status");
+    const resultsEl = document.getElementById("results");
+    const btn = document.getElementById("search-btn");
+
+    function esc(s) {
+      return (s || "").replace(/[&<>"']/g, c => (
+        {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]
+      ));
+    }
+
+    function jobCard(job) {
+      const detail = [];
+      if (job.experience) detail.push(`💼 ${esc(job.experience)}`);
+      if (job.salary)     detail.push(`💰 ${esc(job.salary)}`);
+      if (job.location)   detail.push(`📍 ${esc(job.location)}`);
+
+      const skills = (job.skills || []).slice(0, 8)
+        .map(s => `<span class="chip">${esc(s)}</span>`).join("");
+
+      return `
+        <article class="card">
+          <h3><a href="${esc(job.url)}" target="_blank" rel="noopener">${esc(job.title) || "(no title)"}</a></h3>
+          <div class="company">${esc(job.company) || "N/A"}</div>
+          ${detail.length ? `<div class="meta">${detail.join(" &nbsp;·&nbsp; ")}</div>` : ""}
+          ${skills ? `<div class="chips">${skills}</div>` : ""}
+          <div class="footer">
+            <span class="posted">${esc(job.posted)}</span>
+            <a class="view" href="${esc(job.url)}" target="_blank" rel="noopener">View →</a>
+          </div>
+        </article>`;
+    }
+
+    const domainEl = document.getElementById("domain");
+
+    // Full curated list of domains, available before the first search.
+    const CURATED_DOMAINS = {{ domains|tojson }};
+
+    // Render the dropdown from the curated list. `counts` (id -> count) from the
+    // latest search is merged in as "(N)" labels when available. Selection kept.
+    function renderDomains(counts) {
+      counts = counts || {};
+      const current = domainEl.value;
+      const opts = ['<option value="">All domains</option>'];
+      CURATED_DOMAINS.forEach(d => {
+        const c = counts[d.id];
+        const label = c != null ? `${d.label} (${c})` : d.label;
+        opts.push(`<option value="${esc(d.id)}">${esc(label)}</option>`);
+      });
+      domainEl.innerHTML = opts.join("");
+      if ([...domainEl.options].some(o => o.value === current)) domainEl.value = current;
+    }
+
+    renderDomains();  // populate immediately on page load
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const keyword = document.getElementById("keyword").value.trim();
+      const location = document.getElementById("location").value.trim();
+      const num = document.getElementById("num").value;
+      const freshness = document.getElementById("freshness").value;
+      const domain = domainEl.value;
+      if (!keyword) return;
+
+      resultsEl.innerHTML = "";
+      btn.disabled = true;
+      statusEl.className = "status loading";
+      statusEl.textContent = "Searching Naukri… (launching a browser, this can take ~10–20s)";
+
+      try {
+        const params = new URLSearchParams({ keyword, location, num, freshness, domain });
+        const res = await fetch("/api/search?" + params.toString());
+        const data = await res.json();
+
+        if (!res.ok) {
+          statusEl.className = "status error";
+          statusEl.textContent = data.error || "Something went wrong.";
+          return;
+        }
+
+        const counts = {};
+        (data.domains || []).forEach(d => { counts[d.id] = d.count; });
+        renderDomains(counts);
+
+        if (!data.jobs.length) {
+          statusEl.className = "status";
+          statusEl.textContent = "No jobs found for these filters.";
+          return;
+        }
+
+        statusEl.className = "status";
+        statusEl.textContent =
+          `Showing ${data.count} job(s)` + (data.total ? ` of ~${data.total.toLocaleString()} on Naukri` : "");
+        resultsEl.innerHTML = data.jobs.map(jobCard).join("");
+      } catch (err) {
+        statusEl.className = "status error";
+        statusEl.textContent = "Request failed: " + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
