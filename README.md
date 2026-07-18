@@ -29,6 +29,9 @@ or print it (CLI).
 
 ## Install
 
+> 📖 New to Python projects? See the **[step-by-step installation guide (INSTALL.md)](INSTALL.md)**
+> for a beginner-friendly walkthrough with per-OS instructions.
+
 ```bash
 git clone https://github.com/haldarjan15/carrier.git
 cd carrier
